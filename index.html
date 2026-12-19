@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>A Christmas Surprise</title>
+<link href="https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@700&family=Nunito:wght@400;700&family=Cormorant+Garamond:ital,wght@0,600;1,500;1,600&family=Pinyon+Script&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/topojson/3.0.2/topojson.min.js"></script>
+<style>
+:root{--night:#0c1a2e;--gold:#f2c46d;--cran:#8f1d2f;--pine:#1b4a38;--paper:#fbf6ea;--ink:#2a1d14}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--night);font-family:'Nunito',Georgia,sans-serif;color:#f6f1e7}
+#stage{position:fixed;inset:0}
+.pg{position:absolute;inset:0;height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:calc(env(safe-area-inset-top) + 32px) 28px calc(env(safe-area-inset-bottom) + 96px);transition:transform .5s cubic-bezier(.6,.05,.2,1),opacity .5s;transform:translateX(100%);opacity:0;pointer-events:none}
+.pg.prev{transform:translateX(-100%)}
+.pg.cur{transform:none;opacity:1;pointer-events:auto}
+.cran{background:radial-gradient(ellipse at 50% 20%,#b5283c,var(--cran) 70%)}
+.pine{background:radial-gradient(ellipse at 50% 20%,#2c7a5b,var(--pine) 70%)}
+.navy{background:radial-gradient(ellipse at 50% 20%,#1d3d68,var(--night) 75%)}
+.gold{background:radial-gradient(ellipse at 50% 20%,#f7dc9c,#e0a94b 80%);color:var(--ink)}
+.paper{background:var(--paper);color:var(--ink)}
+.ln{font-family:'Mountains of Christmas',Georgia,serif;font-size:clamp(2.4rem,11vw,4rem);line-height:1.1;margin:.18em 0;opacity:0}
+.ln.pl{font-family:'Nunito',Georgia,sans-serif;font-weight:700;font-size:clamp(1.15rem,4.8vw,1.5rem);line-height:1.4;margin-top:1em;max-width:22em}
+.cran .pl,.navy .pl{color:var(--gold)}
+.pine .pl{color:#f7dc9c}
+.cur .ln{animation:in .8s ease-out forwards;animation-delay:calc(var(--i)*1.1s + .5s)}
+@keyframes in{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+.clue-tag{position:absolute;top:calc(env(safe-area-inset-top) + 22px);font-size:.95rem;opacity:.7}
+/* cover */
+.cover{background:#f7f0e0;color:var(--ink)}
+.cover .frame{position:absolute;inset:0;pointer-events:none;border:14px solid transparent;border-image:repeating-linear-gradient(-45deg,#c0283c 0 14px,#f7f0e0 14px 24px,#2b5fa8 24px 38px,#f7f0e0 38px 48px) 14}
+.stamp{position:absolute;top:calc(env(safe-area-inset-top) + 36px);right:34px;width:62px;padding:7px 5px 4px;background:#fff;border:3px dotted #d2c6ae;transform:rotate(5deg);display:flex;flex-direction:column;align-items:center;gap:2px}
+.stamp svg{width:34px;height:auto}
+.stamp span{font:600 .62rem 'Cormorant Garamond',Georgia,serif;color:var(--cran);letter-spacing:.08em}
+.pm{position:absolute;top:calc(env(safe-area-inset-top) + 56px);right:70px;width:78px;height:78px;border:2px solid rgba(43,95,168,.55);border-radius:50%;display:flex;align-items:center;justify-content:center;transform:rotate(-14deg);color:rgba(43,95,168,.65);font:600 .62rem/1.25 'Cormorant Garamond',Georgia,serif;letter-spacing:.14em}
+.cover .kick{font:italic 500 1.35rem 'Cormorant Garamond',Georgia,serif;margin:0;opacity:.85}
+.cover h1{font:400 clamp(5rem,27vw,8.5rem)/1 'Pinyon Script','Snell Roundhand',Georgia,cursive;color:var(--cran);margin:4px 0 0}
+.trail{width:min(78vw,280px);height:auto;margin:0 0 4px}
+.cover .from{font:italic 500 1.3rem 'Cormorant Garamond',Georgia,serif;margin:0 0 18px;opacity:.85}
+.cover .note{font:600 1.2rem/1.35 'Cormorant Garamond',Georgia,serif;max-width:16em;margin:0 0 26px;color:var(--pine)}
+.cover .btn{font:600 1.3rem 'Cormorant Garamond',Georgia,serif;letter-spacing:.03em;padding:12px 34px}
+.btn{background:var(--cran);color:#fff;border:0;border-radius:999px;padding:14px 30px;font:700 1.1rem 'Nunito',sans-serif;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+.btn.g{background:var(--gold);color:var(--ink);padding:9px 20px;font-size:.95rem;box-shadow:none}
+/* map */
+#mapPg{padding:calc(env(safe-area-inset-top) + 16px) 0 calc(env(safe-area-inset-bottom) + 90px);justify-content:flex-start}
+#mapPg h2{font-family:'Mountains of Christmas',Georgia,serif;font-size:2rem;color:var(--gold);margin:30px 20px 0}
+#map{width:100%;flex:1;min-height:0}
+#cap{min-height:5.5em;padding:0 24px;opacity:0;transition:opacity 1s}
+#cap.on{opacity:1}
+#cap p{margin:0 0 8px;font-size:1.25rem;font-weight:700}
+/* pass */
+.pass{width:min(100%,400px);background:#fff;border-radius:14px;overflow:hidden;border:2px solid var(--cran);text-align:left;box-shadow:0 10px 30px rgba(0,0,0,.15)}
+.pass .top{background:var(--cran);color:#fff;padding:12px 16px;display:flex;justify-content:space-between;font-weight:700}
+.pass .rows{display:grid;grid-template-columns:1fr 1fr;gap:14px 10px;padding:18px 16px}
+.pass small{display:block;font-size:.75rem;color:#7a6a5c}
+.pass b{font-size:1.1rem}
+.pass .to{grid-column:1/-1;border-top:2px dashed #cfc3b2;padding-top:14px}
+.pass .to b{font-family:'Mountains of Christmas',Georgia,serif;font-size:2.4rem;color:var(--pine)}
+.pass .bar{height:46px;margin:0 16px 16px;background:repeating-linear-gradient(90deg,#222 0 2px,#fff 2px 4px,#222 4px 5px,#fff 5px 9px,#222 9px 12px,#fff 12px 14px)}
+.fin{font-family:'Mountains of Christmas',Georgia,serif;font-size:1.9rem;color:var(--cran);margin:18px 0 0}
+.cran .fin{color:var(--gold);font-size:2.2rem}
+/* nav */
+#nav{position:fixed;left:0;right:0;bottom:0;z-index:4;display:flex;align-items:center;justify-content:space-between;padding:14px 20px calc(env(safe-area-inset-bottom) + 18px);transition:opacity .3s}
+#nav.off{opacity:0;pointer-events:none}
+#nav button{background:rgba(255,255,255,.18);backdrop-filter:blur(6px);color:#fff;border:0;border-radius:999px;min-width:84px;padding:12px 18px;font:700 1rem 'Nunito',sans-serif;cursor:pointer}
+#nav button.dk{background:rgba(0,0,0,.12);color:var(--ink)}
+#nav button[hidden]{visibility:hidden;display:block}
+#dots{display:flex;gap:7px}
+#dots i{width:7px;height:7px;border-radius:50%;background:currentColor;opacity:.3}
+#dots i.on{opacity:1;background:var(--gold)}
+#snow{position:fixed;inset:0;z-index:3;pointer-events:none}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01s!important;animation-delay:0s!important;transition-duration:.01s!important}}
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<canvas id="snow"></canvas>
+<div id="nav" class="off"><button id="bk">Back</button><div id="dots"></div><button id="nx">Next</button></div>
+
+<script>
+/* ====== EDIT THESE ====== */
+const CFG = {
+  her: "Ruby",
+  you: "Alex",
+  date: "Wed 24 – Sun 28 March 2027",
+  length: "4 nights",
+  from: "HOME",
+  /* each clue: lines appear one by one. The LAST line is the small punchline. */
+  clues: [
+    {lines: ["Not Japan.", "Not Canada.", "Not anywhere with kangaroos.", "I checked the map twice."]},
+    {lines: ["Not F1 based.", "I know. I’m sorry.", "We’ll watch the race with snacks instead."]},
+    {kind: "map"},
+    {lines: ["Not a beach.", "Not a cruise ship.", "Nobody will be handing you a coconut."]},
+    {lines: ["Not a day trip.", "Pack more than one outfit.", "And yes, I’ll carry the snacks."]},
+    {lines: ["I can’t tell you where.", "But the best part is who I’m going with."], kind: "final"}
+  ]
+};
+/* ======================== */
+
+const stage = document.getElementById('stage');
+const themes = ['cran','pine','navy','gold'];
+const pages = [{t:'cover'}];
+let ci = 0;
+CFG.clues.forEach(c => {
+  if (c.kind === 'map') pages.push({t:'map'});
+  else pages.push({t:'clue', lines:c.lines, theme: c.kind==='final' ? 'cran' : themes[ci++ % 4], n: c.kind==='final' ? null : ci});
+});
+pages.push({t:'pass'});
+
+const treeSVG = `<svg viewBox="0 0 200 230" aria-hidden="true">
+<polygon points="100,22 62,88 138,88" fill="#1f5a43"/><polygon points="100,58 44,140 156,140" fill="#256b50"/><polygon points="100,100 28,195 172,195" fill="#2c7a5b"/>
+<rect x="90" y="195" width="20" height="26" fill="#6b4429"/>
+<polygon points="100,2 105,16 120,16 108,25 113,40 100,31 87,40 92,25 80,16 95,16" fill="#f2c46d"/>
+<circle cx="98" cy="78" r="6" fill="#b5283c"/><circle cx="76" cy="128" r="6" fill="#f2c46d"/><circle cx="122" cy="122" r="6" fill="#4fa3d9"/>
+<circle cx="56" cy="178" r="6" fill="#d86b9a"/><circle cx="100" cy="165" r="6" fill="#b5283c"/><circle cx="144" cy="180" r="6" fill="#f2c46d"/></svg>`;
+
+stage.innerHTML = pages.map((p,i) => {
+  if (p.t==='cover') return `<section class="pg cover"><div class="frame"></div><div class="stamp"><svg viewBox="0 0 40 46" aria-hidden="true"><polygon points="20,3 11,17 29,17" fill="#1f5a43"/><polygon points="20,11 7,29 33,29" fill="#256b50"/><polygon points="20,22 3,40 37,40" fill="#2c7a5b"/><rect x="17" y="40" width="6" height="6" fill="#6b4429"/><circle cx="20" cy="2.5" r="2.5" fill="#f2c46d"/></svg><span>XMAS</span></div><div class="pm">PAR<br>AVION</div><p class="kick">A Christmas surprise for</p><h1>${CFG.her}</h1><svg class="trail" viewBox="0 0 280 70" aria-hidden="true"><path d="M8,58 C70,6 150,76 244,24" fill="none" stroke="#2b5fa8" stroke-width="2" stroke-dasharray="2 8" stroke-linecap="round"/><g transform="translate(246,22) rotate(-28)"><polygon points="-14,-9 16,0 -14,9 -8,0" fill="#b5283c"/><polygon points="-8,0 16,0 -14,9" fill="#8f1d2f"/></g></svg><p class="from">with love, from ${CFG.you}</p><p class="note">This present isn’t a physical one, but it involves a plane ✈️</p><button class="btn" id="open">Open your card</button></section>`;
+  if (p.t==='clue') {
+    const L = p.lines, last = L.length-1;
+    return `<section class="pg ${p.theme}">${p.n?`<div class="clue-tag">Clue ${p.n}</div>`:''}${L.map((l,k)=>`<div class="ln${k===last?' pl':''}" style="--i:${k}">${l}</div>`).join('')}${p.n===null?`<div class="ln fin" style="--i:${L.length}">Merry Christmas, ${CFG.her} ❤️</div>`:''}</section>`;
+  }
+  if (p.t==='map') return `<section class="pg navy" id="mapPg"><h2>Where are we going?</h2><canvas id="map"></canvas><div id="cap"><p>Somewhere in Europe.<br>That’s all you’re getting.</p><button class="btn g" id="re">Watch again</button></div></section>`;
+  return `<section class="pg paper"><div class="pass">
+    <div class="top"><span>SANTA EXPRESS</span><span>ADMIT TWO</span></div>
+    <div class="rows">
+      <div><small>Passenger</small><b>${CFG.her}</b></div><div><small>Travelling with</small><b>${CFG.you}</b></div>
+      <div><small>Dates</small><b>${CFG.date}</b></div><div><small>Stay</small><b>${CFG.length}</b></div>
+      <div><small>From</small><b>${CFG.from}</b></div><div><small>Seat</small><b>Next to me</b></div>
+      <div class="to"><small>Destination</small><b>Surprise ✨</b></div>
+    </div><div class="bar"></div></div>
+    <p class="fin">Pack your bags. Merry Christmas! 🎄</p></section>`;
+}).join('');
+
+const secs = [...stage.children];
+const dots = document.getElementById('dots');
+dots.innerHTML = pages.slice(1).map(()=>'<i></i>').join('');
+const nav = document.getElementById('nav'), bk = document.getElementById('bk'), nx = document.getElementById('nx');
+let cur = 0, anim = null;
+
+function go(n){
+  n = Math.max(0, Math.min(pages.length-1, n));
+  cancelAnimationFrame(anim);
+  cur = n;
+  secs.forEach((s,i)=>{ s.classList.toggle('cur', i===n); s.classList.toggle('prev', i<n); });
+  nav.classList.toggle('off', n===0);
+  bk.hidden = n<=1; nx.hidden = n===pages.length-1;
+  const light = pages[n].t==='pass' || pages[n].theme==='gold';
+  [bk,nx].forEach(b=>b.classList.toggle('dk', light));
+  dots.style.color = light ? '#2a1d14' : '#fff';
+  [...dots.children].forEach((d,i)=>d.classList.toggle('on', i===n-1));
+  if (pages[n].t==='map') setTimeout(runMap, 450);
+}
+document.getElementById('open').onclick = ()=>go(1);
+bk.onclick = ()=>go(cur-1); nx.onclick = ()=>go(cur+1);
+addEventListener('keydown', e=>{ if(e.key==='ArrowRight') go(cur+1); if(e.key==='ArrowLeft' && cur>0) go(cur-1); });
+let tx=null;
+addEventListener('touchstart', e=>{ tx=e.touches[0].clientX; }, {passive:true});
+addEventListener('touchend', e=>{ if(tx===null) return; const dx=e.changedTouches[0].clientX-tx; tx=null;
+  if(Math.abs(dx)>60){ if(dx<0 && cur>0) go(cur+1); else if(dx>0 && cur>1) go(cur-1); } }, {passive:true});
+go(0);
+
+/* ---- map: world to Europe, then stop ---- */
+let worldP = null;
+const loadWorld = () => worldP || (worldP = fetch("https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-110m.json").then(r=>r.json()));
+document.getElementById('re').onclick = ()=>runMap();
+function runMap(){
+  cancelAnimationFrame(anim);
+  const cv = document.getElementById('map'), cap = document.getElementById('cap');
+  cap.classList.remove('on');
+  loadWorld().then(w=>{
+    const land = topojson.feature(w, w.objects.land);
+    const borders = topojson.mesh(w, w.objects.countries, (a,b)=>a!==b);
+    const grat = d3.geoGraticule10();
+    const dpr = devicePixelRatio||1, W = cv.clientWidth, H = cv.clientHeight;
+    cv.width = W*dpr; cv.height = H*dpr;
+    const c = cv.getContext('2d');
+    const proj = d3.geoOrthographic().clipAngle(90).translate([W/2,H/2]);
+    const path = d3.geoPath(proj, c);
+    const base = Math.min(W,H)/2*0.9;
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const t0 = performance.now(), dur = reduce ? 1 : 7500;
+    (function frame(now){
+      const t = Math.min(1,(now-t0)/dur);
+      const e = t<.5 ? 2*t*t : 1-Math.pow(-2*t+2,2)/2;
+      proj.rotate([100+(-12-100)*e, -15+(-52+15)*e]);
+      proj.scale(base*(1+3.4*e*e));
+      c.setTransform(dpr,0,0,dpr,0,0); c.clearRect(0,0,W,H);
+      c.beginPath(); path({type:"Sphere"}); c.fillStyle="#12305a"; c.fill();
+      c.beginPath(); path(grat); c.strokeStyle="rgba(255,255,255,.07)"; c.lineWidth=.6; c.stroke();
+      c.beginPath(); path(land); c.fillStyle="#2d5f48"; c.fill();
+      c.beginPath(); path(borders); c.strokeStyle="rgba(242,196,109,"+(.15+.5*e)+")"; c.lineWidth=.7; c.stroke();
+      c.beginPath(); path({type:"Sphere"}); c.strokeStyle="rgba(242,196,109,.5)"; c.lineWidth=1.5; c.stroke();
+      if (t<1) anim = requestAnimationFrame(frame); else cap.classList.add('on');
+    })(t0);
+  }).catch(()=>{ cap.querySelector('p').textContent="The map needs internet to load. Still: Europe. ✨"; cap.classList.add('on'); });
+}
+
+/* ---- snow ---- */
+(function(){
+  const cv = document.getElementById('snow'), c = cv.getContext('2d');
+  let W,H,f=[];
+  const size=()=>{W=cv.width=innerWidth;H=cv.height=innerHeight}; size(); addEventListener('resize',size);
+  for(let i=0;i<60;i++) f.push({x:Math.random()*2000,y:Math.random()*2000,r:Math.random()*2+.6,s:Math.random()*.8+.3,d:Math.random()*6});
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  (function tick(){
+    c.clearRect(0,0,W,H); c.fillStyle="rgba(255,255,255,.75)";
+    f.forEach(p=>{ p.y+=p.s; p.d+=.01; p.x+=Math.sin(p.d)*.4; if(p.y>H){p.y=-5;p.x=Math.random()*W}
+      c.beginPath(); c.arc(p.x%W,p.y,p.r,0,7); c.fill(); });
+    requestAnimationFrame(tick);
+  })();
+})();
+</script>
+</body>
+</html>
